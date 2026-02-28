@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Startup Idea Validator — Deep Intelligence Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 1 — IDEA INPUT
+  ══════════════════════════════════════════ -->
+  <div id="screen-idea" class="screen">
+    <div class="hero">
+      <div class="hero-card">
+        <div class="brand">
+          <span class="brand-icon">⚡</span>
+          <span class="brand-name">Startup Copilot</span>
+          <span class="brand-badge">Deep Intelligence Edition</span>
+        </div>
+        <h1 class="hero-title">
+          Validate your startup idea with
+          <span class="accent">AI-powered</span>
+          competitive intelligence
+        </h1>
+        <div class="idea-input-container">
+          <textarea
+            id="idea-input"
+            class="idea-textarea"
+            placeholder="Describe your startup idea… (e.g. 'A music sharing app for emerging markets')"
+            rows="4"
+          ></textarea>
+          <div class="char-count"><span id="char-count">0</span> characters</div>
+        </div>
+        <button id="start-btn" class="btn btn-primary btn-large">Start Analysis →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 2 — FOUNDER QUESTIONNAIRE
+  ══════════════════════════════════════════ -->
+  <div id="screen-questionnaire" class="screen">
+    <div class="questionnaire-container">
+      <div class="questionnaire-header">
+        <h2>Founder Validation</h2>
+        <p>Answer 5 questions to get personalized insights</p>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-label"><span id="step-num">1</span> of 5</div>
+      </div>
+
+      <div class="questions-wrapper" id="questions-wrapper">
+
+        <!-- Q1 — Problem -->
+        <div class="question-card" data-step="1">
+          <div class="question-number">Q1</div>
+          <h3>What problem does your idea solve?</h3>
+          <p class="question-hint">Describe the pain point your target customers experience today.</p>
+          <textarea
+            class="q-input"
+            id="q1-input"
+            placeholder="E.g. Artists in emerging markets can't monetize their music because streaming platforms don't support local payment methods…"
+            rows="4"
+          ></textarea>
+        </div>
+
+        <!-- Q2 — Market Size -->
+        <div class="question-card" data-step="2">
+          <div class="question-number">Q2</div>
+          <h3>Market size estimation</h3>
+          <p class="question-hint">Estimate your potential customer base and their willingness to pay.</p>
+          <div class="input-row">
+            <div class="input-group">
+              <label>Potential customers</label>
+              <input type="number" class="q-input" id="q2-customers" placeholder="5000000" min="0">
+            </div>
+            <div class="input-group">
+              <label>Willingness to pay ($/yr)</label>
+              <input type="number" class="q-input" id="q2-wtp" placeholder="24" min="0" step="0.01">
+            </div>
+          </div>
+          <div class="live-feedback" id="tam-feedback"></div>
+        </div>
+
+        <!-- Q3 — Solution -->
+        <div class="question-card" data-step="3">
+          <div class="question-number">Q3</div>
+          <h3>What is your solution?</h3>
+          <p class="question-hint">Describe how your product/service solves the problem.</p>
+          <textarea
+            class="q-input"
+            id="q3-input"
+            placeholder="E.g. A peer-to-peer music platform with mobile money integration, allowing artists to sell tracks directly to fans via M-Pesa, bKash, and similar services…"
+            rows="4"
+          ></textarea>
+        </div>
+
+        <!-- Q4 — Advantage -->
+        <div class="question-card" data-step="4">
+          <div class="question-number">Q4</div>
+          <h3>What is your unfair advantage?</h3>
+          <p class="question-hint">What do you have that competitors can't easily copy?</p>
+          <textarea
+            class="q-input"
+            id="q4-input"
+            placeholder="E.g. 5 years of relationships with mobile money operators across 12 African countries, plus a proprietary royalty tracking system…"
+            rows="4"
+          ></textarea>
+        </div>
+
+        <!-- Q5 — Unit Economics -->
+        <div class="question-card" data-step="5">
+          <div class="question-number">Q5</div>
+          <h3>Unit economics</h3>
+          <p class="question-hint">What are your lifetime value and customer acquisition cost estimates?</p>
+          <div class="input-row">
+            <div class="input-group">
+              <label>LTV ($ per customer)</label>
+              <input type="number" class="q-input" id="q5-ltv" placeholder="50" min="0" step="0.01">
+            </div>
+            <div class="input-group">
+              <label>CAC ($ per customer)</label>
+              <input type="number" class="q-input" id="q5-cac" placeholder="20" min="0" step="0.01">
+            </div>
+          </div>
+          <div class="live-feedback" id="ratio-feedback"></div>
+        </div>
+
+      </div>
+
+      <div class="question-nav">
+        <button id="skip-btn" class="btn btn-ghost">Skip →</button>
+        <button id="continue-btn" class="btn btn-primary">Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 3 — LOADING / PIPELINE STAGES
+  ══════════════════════════════════════════ -->
+  <div id="screen-loading" class="screen">
+    <div class="loading-container">
+      <div class="loading-header">
+        <div class="loading-spinner-large"></div>
+        <h2>Analyzing your idea…</h2>
+        <p>Our AI is running deep competitive intelligence research</p>
+      </div>
+
+      <div class="stages-list" id="stages-list">
+
+        <div class="stage-card" data-stage="1">
+          <div class="stage-icon">🧩</div>
+          <div class="stage-info">
+            <div class="stage-label">Fragmenting your idea</div>
+            <div class="stage-desc">Generating search angles with Claude Haiku</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+        <div class="stage-card" data-stage="2">
+          <div class="stage-icon">🔍</div>
+          <div class="stage-info">
+            <div class="stage-label">Running multi-angle web search</div>
+            <div class="stage-desc">Querying Exa across 5 search dimensions</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+        <div class="stage-card" data-stage="3">
+          <div class="stage-icon">🏢</div>
+          <div class="stage-info">
+            <div class="stage-label">Extracting competitors</div>
+            <div class="stage-desc">Identifying active and failed companies</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+        <div class="stage-card" data-stage="4">
+          <div class="stage-icon">💬</div>
+          <div class="stage-info">
+            <div class="stage-label">Fetching forum insights</div>
+            <div class="stage-desc">Mining Reddit, HN, and product communities</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+        <div class="stage-card" data-stage="5">
+          <div class="stage-icon">🤖</div>
+          <div class="stage-info">
+            <div class="stage-label">Deep AI analysis (Claude Sonnet)</div>
+            <div class="stage-desc">Synthesizing SWOT, profiles, and market metrics</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+        <div class="stage-card" data-stage="6">
+          <div class="stage-icon">📊</div>
+          <div class="stage-info">
+            <div class="stage-label">Computing scores</div>
+            <div class="stage-desc">Calculating uniqueness, risk, and competition</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+        <div class="stage-card" data-stage="7">
+          <div class="stage-icon">📋</div>
+          <div class="stage-info">
+            <div class="stage-label">Assembling report</div>
+            <div class="stage-desc">Building your intelligence dashboard</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+      </div>
+
+      <div id="loading-error" class="loading-error hidden">
+        <div class="error-card">
+          <span class="error-icon">⚠️</span>
+          <h3>Analysis Failed</h3>
+          <p id="error-message">Something went wrong. Please try again.</p>
+          <div class="error-actions">
+            <button id="retry-btn" class="btn btn-primary">Retry</button>
+            <button id="back-btn" class="btn btn-ghost">← Start Over</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       SCREEN 4 — RESULTS DASHBOARD
+  ══════════════════════════════════════════ -->
+  <div id="screen-results" class="screen">
+    <div class="results-container">
+
+      <div class="results-header">
+        <div class="results-brand">⚡ IdeaValidator</div>
+        <button id="start-over-btn" class="btn btn-ghost btn-sm">← Start Over</button>
+      </div>
+
+      <!-- Idea + Score Gauges -->
+      <div class="scores-section">
+        <div class="idea-display" id="idea-display"></div>
+        <div class="score-gauges" id="score-gauges">
+
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 120 120">
+              <circle class="gauge-bg" cx="60" cy="60" r="50"/>
+              <circle class="gauge-fill" id="gauge-uniqueness" cx="60" cy="60" r="50"/>
+            </svg>
+            <div class="gauge-value" id="gauge-uniqueness-val">—</div>
+            <div class="gauge-label">Uniqueness</div>
+          </div>
+
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 120 120">
+              <circle class="gauge-bg" cx="60" cy="60" r="50"/>
+              <circle class="gauge-fill" id="gauge-risk" cx="60" cy="60" r="50"/>
+            </svg>
+            <div class="gauge-value" id="gauge-risk-val">—</div>
+            <div class="gauge-label">Risk</div>
+          </div>
+
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 120 120">
+              <circle class="gauge-bg" cx="60" cy="60" r="50"/>
+              <circle class="gauge-fill" id="gauge-competition" cx="60" cy="60" r="50"/>
+            </svg>
+            <div class="gauge-value" id="gauge-competition-val">—</div>
+            <div class="gauge-label">Competition</div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Founder Validation -->
+      <div class="result-section" id="founder-section">
+        <h2 class="section-title">👤 Founder Validation</h2>
+        <div class="founder-card" id="founder-card"></div>
+      </div>
+
+      <!-- Market Intelligence -->
+      <div class="result-section" id="market-section">
+        <h2 class="section-title">📈 Market Intelligence</h2>
+        <div class="market-pills" id="market-pills"></div>
+      </div>
+
+      <!-- SWOT -->
+      <div class="result-section" id="swot-section">
+        <h2 class="section-title">🎯 SWOT Analysis</h2>
+        <div class="swot-grid" id="swot-grid">
+          <div class="swot-quadrant swot-s">
+            <div class="swot-header">
+              <span class="swot-letter">S</span> Strengths
+            </div>
+            <ul class="swot-list" id="swot-strengths"></ul>
+          </div>
+          <div class="swot-quadrant swot-w">
+            <div class="swot-header">
+              <span class="swot-letter">W</span> Weaknesses
+            </div>
+            <ul class="swot-list" id="swot-weaknesses"></ul>
+          </div>
+          <div class="swot-quadrant swot-o">
+            <div class="swot-header">
+              <span class="swot-letter">O</span> Opportunities
+            </div>
+            <ul class="swot-list" id="swot-opportunities"></ul>
+          </div>
+          <div class="swot-quadrant swot-t">
+            <div class="swot-header">
+              <span class="swot-letter">T</span> Threats
+            </div>
+            <ul class="swot-list" id="swot-threats"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Competitors -->
+      <div class="result-section" id="competitors-section">
+        <h2 class="section-title">🏢 Competitors</h2>
+        <div class="competitor-tabs">
+          <button class="tab-btn active" data-tab="active">Active / Acquired</button>
+          <button class="tab-btn" data-tab="shutdown">Shutdown</button>
+        </div>
+        <div class="competitors-list" id="competitors-active"></div>
+        <div class="competitors-list hidden" id="competitors-shutdown"></div>
+      </div>
+
+      <!-- Analysis Summary -->
+      <div class="result-section" id="summary-section">
+        <h2 class="section-title">💡 Analysis Summary</h2>
+        <div class="summary-card">
+          <p class="summary-text" id="summary-text"></p>
+        </div>
+      </div>
+
+      <!-- Search Angles (collapsible) -->
+      <div class="result-section" id="search-angles-section">
+        <div class="accordion">
+          <button class="accordion-btn" id="accordion-btn">
+            <span>🔍 Search Angles Used</span>
+            <span class="accordion-arrow">▼</span>
+          </button>
+          <div class="accordion-content hidden" id="accordion-content">
+            <ul class="angles-list" id="angles-list"></ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="results-footer">
+        <button id="start-over-btn-2" class="btn btn-primary">← Analyze Another Idea</button>
+      </div>
+
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
