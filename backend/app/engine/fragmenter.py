@@ -19,9 +19,8 @@ import json
 import re
 from typing import List
 
-import anthropic
-
 from ..config import CLAUDE_KEY
+from ..utils.claude_client import call_claude
 from ..utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -44,6 +43,7 @@ def fragment_idea(idea: str) -> List[str]:
       3. Broader market / category search
       4. Failed startups in this space
       5. Shutdown companies and their reasons
+      6. Market size, investor activity, and industry growth trends
 
     Args:
         idea: Raw startup idea string provided by the user.
@@ -84,33 +84,27 @@ def _fragment_with_ai(idea: str) -> List[str]:
         List of query strings (up to 6).
 
     Raises:
-        anthropic.APIError: On network / auth failures.
+        RuntimeError: On network / auth failures.
         json.JSONDecodeError: If the response is not parseable JSON.
     """
     prompt = (
         f'A founder wants to validate this startup idea: "{idea}"\n\n'
-        "Generate 5 distinct web search queries that together cover:\n"
+        "Generate 6 distinct web search queries that together cover:\n"
         "  1. The exact core concept (direct competitors / similar apps)\n"
         "  2. An alternative phrasing or synonym for the same idea\n"
         "  3. The broader market or industry category this idea belongs to\n"
         "  4. Failed or unsuccessful startups that tried something similar\n"
-        "  5. Companies that shut down in this space and why\n\n"
+        "  5. Companies that shut down in this space and why\n"
+        "  6. Market size, investor activity, and industry growth trends for this space\n\n"
         "Rules:\n"
         "  - Each query should be a realistic web search string (not a sentence)\n"
         "  - Queries must be meaningfully different from each other\n"
         "  - Do NOT include the founder's original phrasing verbatim in every query\n"
-        "  - Return ONLY a valid JSON array of 5 strings, no markdown, no explanation\n\n"
-        'Output: ["query1", "query2", "query3", "query4", "query5"]'
+        "  - Return ONLY a valid JSON array of 6 strings, no markdown, no explanation\n\n"
+        'Output: ["query1", "query2", "query3", "query4", "query5", "query6"]'
     )
 
-    client = anthropic.Anthropic(api_key=CLAUDE_KEY)
-    response = client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=256,
-        messages=[{"role": "user", "content": prompt}],
-    )
-
-    raw: str = response.content[0].text.strip()
+    raw: str = call_claude(prompt, max_tokens=256)
     logger.debug("Fragmenter raw response: %s", raw[:200])
 
     match = re.search(r"\[.*?\]", raw, re.DOTALL)

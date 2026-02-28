@@ -13,25 +13,34 @@ from dotenv import load_dotenv
 
 # Resolve .env from backend/ root (two levels up from this file: app/ -> backend/)
 _env_path: Path = Path(__file__).resolve().parent.parent / ".env"
-load_dotenv(dotenv_path=_env_path)
+
+# override=True ensures .env values always win over stale system env vars
+load_dotenv(dotenv_path=_env_path, override=True)
 
 # ---------------------------------------------------------------------------
 # API Keys
 # ---------------------------------------------------------------------------
 
-SEARCH_API_KEY: str = os.getenv("SEARCH_API_KEY", "")   # kept for reference
-
 # Exa search API key (primary search provider)
 EXA_KEY: str = os.getenv("EXA_SEARCH_API", "")
 
-# Reads CLAUDE_API_KEY from .env and exposes it as CLAUDE_KEY throughout the app
+# Anthropic Claude API key -- AI extraction + deep research + final verdict
 CLAUDE_KEY: str = os.getenv("CLAUDE_API_KEY", "")
+
+# Bedrock and Llama keys removed -- only EXA + Claude used
 
 # ---------------------------------------------------------------------------
 # Runtime warnings for missing required keys
 # ---------------------------------------------------------------------------
 
 _log = logging.getLogger(__name__)
+
+_log.info(
+    "Config loaded from %s | EXA=%s | CLAUDE=%s",
+    _env_path,
+    "set" if EXA_KEY else "MISSING",
+    "set" if CLAUDE_KEY else "MISSING",
+)
 
 if not EXA_KEY:
     _log.warning(

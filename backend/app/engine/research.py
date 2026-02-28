@@ -33,10 +33,10 @@ import re
 from urllib.parse import urlparse
 from typing import Any, Dict, List, Optional
 
-import anthropic
 from exa_py import Exa
 
 from ..config import CLAUDE_KEY, EXA_KEY
+from ..utils.claude_client import call_claude
 from ..utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -232,6 +232,11 @@ def fetch_forum_insights(
     for name in competitors[:3]:
         queries.append(f"{name} problems user complaints")
 
+    # Gap-focused queries to uncover market loopholes and underserved segments
+    queries.append(f"{idea} gap in market underserved opportunity")
+    for name in competitors[:3]:
+        queries.append(f"{name} limitation gap missing feature users switching")
+
     client = Exa(api_key=EXA_KEY)
     seen_urls: set = set()
     forum_results: List[Dict[str, Any]] = []
@@ -416,14 +421,7 @@ def _extract_competitors_ai(results: List[Dict[str, Any]], idea: str) -> List[st
         'Output (JSON array only): ["Company1", "Company2", ...]'
     )
 
-    client = anthropic.Anthropic(api_key=CLAUDE_KEY)
-    response = client.messages.create(
-        model="claude-haiku-4-5-20251001",
-        max_tokens=512,
-        messages=[{"role": "user", "content": prompt}],
-    )
-
-    raw: str = response.content[0].text.strip()
+    raw: str = call_claude(prompt, max_tokens=512)
     logger.debug("Extraction raw response: %s", raw[:300])
 
     match = re.search(r"\[.*?\]", raw, re.DOTALL)

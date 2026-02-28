@@ -25,7 +25,7 @@ router = APIRouter()
     description=(
         "Accepts a startup idea string, runs the full validation pipeline "
         "(web research → competitor extraction → scoring → summary), "
-        "and returns uniqueness, risk, competition scores plus a narrative explanation."
+        "and returns 5 metric scores (uniqueness, market competition, execution difficulty, risk, viability) plus a narrative explanation."
     ),
 )
 async def analyze_idea(request: AnalyzeRequest) -> AnalyzeResponse:
@@ -47,10 +47,12 @@ async def analyze_idea(request: AnalyzeRequest) -> AnalyzeResponse:
     try:
         result: AnalyzeResponse = run_pipeline(request.idea, request.founder_inputs)
         logger.info(
-            "POST /analyze success — uniqueness=%d risk=%d competition=%d competitors=%d",
+            "POST /analyze success -- uniqueness=%d comp=%d exec=%d risk=%d viability=%d competitors=%d",
             result.uniqueness,
+            result.market_competition,
+            result.execution_difficulty,
             result.risk,
-            result.competition,
+            result.viability,
             len(result.competitors),
         )
         return result

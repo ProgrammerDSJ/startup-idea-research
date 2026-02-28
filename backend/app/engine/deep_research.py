@@ -26,9 +26,8 @@ import json
 import re
 from typing import Any, Dict, List, Optional
 
-import anthropic
-
 from ..config import CLAUDE_KEY
+from ..utils.claude_client import call_claude
 from ..models.schema import (
     CompetitorProfile,
     FounderInputs,
@@ -50,6 +49,7 @@ def run_deep_analysis(
     forum_results: List[Dict[str, Any]],
     competitors: List[str],
     founder_inputs: Optional[FounderInputs] = None,
+    psychometric_summary: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
     Run a full competitive intelligence analysis using Claude Sonnet.
@@ -58,11 +58,12 @@ def run_deep_analysis(
     the structured JSON response into typed model objects.
 
     Args:
-        idea:           The original startup idea string.
-        search_results: All deduplicated Exa results across every query.
-        forum_results:  Forum/community results from fetch_forum_insights().
-        competitors:    Flat list of competitor names from the extraction step.
-        founder_inputs: Optional structured founder questionnaire answers.
+        idea:                  The original startup idea string.
+        search_results:        All deduplicated Exa results across every query.
+        forum_results:         Forum/community results from fetch_forum_insights().
+        competitors:           Flat list of competitor names from the extraction step.
+        founder_inputs:        Optional structured founder questionnaire answers.
+        psychometric_summary:  Optional psychometric narrative from Llama analysis.
 
     Returns:
         Dictionary with keys:
@@ -71,6 +72,7 @@ def run_deep_analysis(
           - ``competitor_profiles`` : List[CompetitorProfile]
           - ``summary``             : str — comprehensive narrative
           - ``ten_x_assessment``    : str — Claude's 10x comparison (empty if no solution)
+          - ``metric_inputs``       : Dict[str, float] — raw sub-factors for scoring
 
     Note:
         Never raises.  On any failure the function returns a safe stub so the
@@ -81,7 +83,10 @@ def run_deep_analysis(
         return _stub_analysis(idea, competitors)
 
     try:
-        raw_json = _call_claude(idea, search_results, forum_results, competitors, founder_inputs)
+        raw_json = _call_claude(
+            idea, search_results, forum_results, competitors,
+            founder_inputs, psychometric_summary,
+        )
         return _parse_analysis(raw_json, competitors)
     except Exception as exc:
         logger.error("Deep analysis Claude call failed: %s", exc, exc_info=True)
@@ -111,14 +116,33 @@ _SCHEMA_DESCRIPTION = """
     {
       "name":             "string",
       "status":           "active|acquired|shutdown",
-      "how_they_grew":    "string (empty string for shutdown companies)",
+      "how_they_grew":    "string — key growth drivers, early MVP approach and product evolution if evidenced (empty string for shutdown companies)",
+      "business_model":   "string — revenue model, pricing strategy, how they made or lost money",
       "current_gaps":     ["string", ...],
       "shutdown_reasons": ["string", ...],
       "key_lesson":       "string"
     }
   ],
   "summary": "string - 3-5 sentence narrative for a founder",
-  "ten_x_assessment": "string - 1-2 sentences comparing solution to incumbents, empty string if no solution was described"
+  "ten_x_assessment": "string - 1-2 sentences comparing solution to incumbents, empty string if no solution was described",
+  "metric_inputs": {
+    "semantic_similarity":      "float 0.0-1.0 - overall conceptual similarity to competitors",
+    "feature_overlap":          "float 0.0-1.0 - product feature overlap with competitors",
+    "problem_overlap":          "float 0.0-1.0 - overlap in problem statement",
+    "competitor_density":       "float 0.0-1.0 - len(competitor list) / 20",
+    "funding_strength":         "float 0.0-1.0 - strength of competitor funding",
+    "brand_strength":           "float 0.0-1.0 - incumbent brand dominance",
+    "tech_complexity":          "float 0.0-1.0 - technical difficulty to build",
+    "integration_count_norm":   "float 0.0-1.0 - normalised count of required integrations",
+    "regulatory_barrier":       "float 0.0-1.0 - regulatory and compliance complexity",
+    "scalability_requirement":  "float 0.0-1.0 - infrastructure scaling demands",
+    "market_risk":              "float 0.0-1.0 - market uncertainty / timing risk",
+    "execution_risk":           "float 0.0-1.0 - probability of failing to build the product",
+    "financial_risk":           "float 0.0-1.0 - capital requirements and runway risk",
+    "adoption_risk":            "float 0.0-1.0 - difficulty of initial user adoption",
+    "competition_risk":         "float 0.0-1.0 - risk of being out-competed",
+    "market_size_score":        "float 0.0-100.0 - estimated market attractiveness score"
+  }
 }
 """
 
@@ -129,29 +153,31 @@ def _call_claude(
     forum_results: List[Dict[str, Any]],
     competitors: List[str],
     founder_inputs: Optional[FounderInputs],
+    psychometric_summary: Optional[str] = None,
 ) -> Dict[str, Any]:
     """
-    Send the full research digest to Claude Sonnet and return the parsed JSON.
+    Send the full research digest to Claude Haiku and return the parsed JSON.
 
     Args:
-        idea:           Startup idea string.
-        search_results: All deduplicated Exa results.
-        forum_results:  Forum/community results tagged with source=forum.
-        competitors:    Flat competitor name list.
-        founder_inputs: Optional founder questionnaire answers.
+        idea:                  Startup idea string.
+        search_results:        All deduplicated Exa results.
+        forum_results:         Forum/community results tagged with source=forum.
+        competitors:           Flat competitor name list.
+        founder_inputs:        Optional founder questionnaire answers.
+        psychometric_summary:  Optional psychometric narrative from Llama.
 
     Returns:
         Parsed Python dict from Claude's JSON response.
 
     Raises:
-        anthropic.APIError: On API / network failure.
-        json.JSONDecodeError: If Claude's response cannot be parsed.
-        ValueError: If Claude's response does not contain a JSON object.
+        RuntimeError: On API / network failure.
+        json.JSONDecodeError: If the response cannot be parsed.
+        ValueError: If the response does not contain a JSON object.
     """
     digest = _build_digest(search_results)
     forum_digest = _build_forum_digest(forum_results)
     competitor_list_str = ", ".join(competitors) if competitors else "none identified"
-    founder_section = _build_founder_section(founder_inputs)
+    founder_section = _build_founder_section(founder_inputs, psychometric_summary)
 
     prompt = f"""You are a senior startup market intelligence analyst.
 A founder has the following startup idea:
@@ -188,6 +214,10 @@ Produce a deep competitive intelligence analysis in the exact JSON schema shown 
    any companies that are known to have shut down or been acquired.
    - how_they_grew: Summarise their key growth drivers based on what the search results say.
      Leave as empty string "" for shutdown companies.
+   - business_model: Identify their revenue model and pricing strategy from what the search
+     results say. For active companies: how they monetize (subscription, ads, marketplace fee,
+     freemium, etc.) and any known CAC/LTV signals. For shutdown companies: how they failed to
+     monetize or burned through capital. Use "unclear from data" if nothing is evidenced.
    - current_gaps: List ONLY gaps that are DIRECTLY EVIDENCED by the search result snippets
      OR the forum/community insights above.
      If no real gap is found in the evidence, return an EMPTY array [].
@@ -196,8 +226,11 @@ Produce a deep competitive intelligence analysis in the exact JSON schema shown 
      If unclear, use ["Exact reasons unclear from available data"].
    - key_lesson: One concrete, actionable takeaway for the new founder.
 
-4. summary: Write 3-5 sentences synthesising the overall landscape for the founder.
-   Be direct, honest, and evidence-based. No fluff.
+4. summary: Write 6-8 sentences synthesising the complete picture for the founder: cover the
+   industry landscape, estimated market size, market maturity, the key active competitors and
+   how they grew, what business models have succeeded and failed, evidence-based gaps a new
+   entrant could exploit, and a direct honest assessment of the startup's prospects.
+   Be specific and evidence-based. No fluff.
 
 5. Return ONLY the JSON object. No markdown fences, no explanation, no preamble.
 
@@ -209,27 +242,47 @@ Produce a deep competitive intelligence analysis in the exact JSON schema shown 
 7. Reference the founder's unfair_advantage (if provided) when evaluating competitive
    viability in the summary and SWOT threats/strengths sections.
 
+8. metric_inputs: Estimate each sub-factor as a normalized float based on all evidence.
+   competitor_density = len(competitor list) / 20 (max expected).
+   market_size_score ranges from 0 to 100 (not 0 to 1).
+   All other values must be purely evidence-based estimates. No guessing.
+   Use 0.5 as a neutral default only when evidence is completely absent for a factor.
+
 === REQUIRED JSON SCHEMA ===
 {_SCHEMA_DESCRIPTION}
 """
 
-    logger.info("Calling Claude Sonnet for deep analysis (idea: '%s')", idea[:60])
-    client = anthropic.Anthropic(api_key=CLAUDE_KEY)
-    response = client.messages.create(
-        model="claude-sonnet-4-6",
-        max_tokens=4096,
-        messages=[{"role": "user", "content": prompt}],
-    )
-
-    raw: str = response.content[0].text.strip()
+    logger.info("Calling Claude Haiku for deep analysis (idea: '%s')", idea[:60])
+    raw: str = call_claude(prompt, max_tokens=8192)
     logger.debug("Deep research raw response length: %d chars", len(raw))
 
-    # Extract the outermost JSON object from the response
-    match = re.search(r"\{.*\}", raw, re.DOTALL)
-    if not match:
+    # First try parsing the whole response directly
+    try:
+        return json.loads(raw)
+    except json.JSONDecodeError:
+        pass
+
+    # Fall back: find first '{' and bracket-match to closing '}'
+    start = raw.find("{")
+    if start == -1:
         raise ValueError(f"No JSON object found in Claude response: {raw[:200]}")
 
-    return json.loads(match.group())
+    depth = 0
+    for i in range(start, len(raw)):
+        if raw[i] == "{":
+            depth += 1
+        elif raw[i] == "}":
+            depth -= 1
+            if depth == 0:
+                try:
+                    return json.loads(raw[start : i + 1])
+                except json.JSONDecodeError as exc:
+                    raise ValueError(
+                        f"JSON extraction failed at char {i}: {exc}. "
+                        f"Response snippet: {raw[start:start+200]}"
+                    ) from exc
+
+    raise ValueError(f"No complete JSON object found in Claude response (len={len(raw)})")
 
 
 # ---------------------------------------------------------------------------
@@ -289,6 +342,7 @@ def _parse_analysis(
                     name=str(p.get("name", "")).strip(),
                     status=status,
                     how_they_grew=str(p.get("how_they_grew", "")),
+                    business_model=str(p.get("business_model", "")),
                     current_gaps=_ensure_str_list(p.get("current_gaps", [])),
                     shutdown_reasons=_ensure_str_list(p.get("shutdown_reasons", [])),
                     key_lesson=str(p.get("key_lesson", "")),
@@ -321,8 +375,36 @@ def _parse_analysis(
     # --- 10x assessment ---
     ten_x_assessment = str(data.get("ten_x_assessment", "")).strip()
 
+    # --- metric_inputs ---
+    raw_mi = data.get("metric_inputs", {})
+    if not isinstance(raw_mi, dict):
+        raw_mi = {}
+
+    # Sub-factors in [0, 1]
+    _UNIT_KEYS = [
+        "semantic_similarity", "feature_overlap", "problem_overlap",
+        "competitor_density", "funding_strength", "brand_strength",
+        "tech_complexity", "integration_count_norm", "regulatory_barrier",
+        "scalability_requirement", "market_risk", "execution_risk",
+        "financial_risk", "adoption_risk", "competition_risk",
+    ]
+    metric_inputs: Dict[str, float] = {}
+    for key in _UNIT_KEYS:
+        try:
+            val = float(raw_mi.get(key, 0.5))
+            metric_inputs[key] = max(0.0, min(1.0, val))
+        except (TypeError, ValueError):
+            metric_inputs[key] = 0.5
+
+    # market_size_score is 0-100
+    try:
+        mss = float(raw_mi.get("market_size_score", 50.0))
+        metric_inputs["market_size_score"] = max(0.0, min(100.0, mss))
+    except (TypeError, ValueError):
+        metric_inputs["market_size_score"] = 50.0
+
     logger.info(
-        "Deep analysis parsed: %d SWOT items | %d profiles | summary %d chars",
+        "Deep analysis parsed: %d SWOT items | %d profiles | summary %d chars | metric_inputs OK",
         len(swot.strengths) + len(swot.weaknesses) + len(swot.opportunities) + len(swot.threats),
         len(profiles),
         len(summary),
@@ -334,6 +416,7 @@ def _parse_analysis(
         "competitor_profiles": profiles,
         "summary": summary,
         "ten_x_assessment": ten_x_assessment,
+        "metric_inputs": metric_inputs,
     }
 
 
@@ -359,24 +442,37 @@ def _stub_analysis(idea: str, competitors: List[str]) -> Dict[str, Any]:
         CompetitorProfile(
             name=name,
             status="active",
-            how_they_grew="Data unavailable (Claude API not configured).",
+            how_they_grew="Data unavailable (deep analysis did not complete).",
             current_gaps=[],
             shutdown_reasons=[],
-            key_lesson="Enable CLAUDE_API_KEY for full competitor profiling.",
+            key_lesson="Re-run the analysis for full competitor profiling.",
         )
         for name in competitors
     ]
+
+    # Default metric_inputs: all at neutral 0.5 (market_size_score at 50)
+    stub_metric_inputs: Dict[str, float] = {
+        "semantic_similarity": 0.5, "feature_overlap": 0.5, "problem_overlap": 0.5,
+        "competitor_density": min(1.0, len(competitors) / 20.0),
+        "funding_strength": 0.5, "brand_strength": 0.5,
+        "tech_complexity": 0.5, "integration_count_norm": 0.5,
+        "regulatory_barrier": 0.5, "scalability_requirement": 0.5,
+        "market_risk": 0.5, "execution_risk": 0.5, "financial_risk": 0.5,
+        "adoption_risk": 0.5, "competition_risk": 0.5,
+        "market_size_score": 50.0,
+    }
 
     return {
         "swot": SWOTAnalysis(),
         "market_metrics": MarketMetrics(),
         "competitor_profiles": stub_profiles,
         "summary": (
-            f"Deep analysis is unavailable because the Claude API key is not configured. "
+            f"Deep analysis could not be completed (response parsing failed). "
             f"Identified {len(competitors)} competitor(s): {', '.join(competitors[:5])}. "
-            f"Add CLAUDE_API_KEY to backend/.env for full SWOT and competitor profiling."
+            f"Check backend logs for the full error. If this persists, restart the server."
         ),
         "ten_x_assessment": "",
+        "metric_inputs": stub_metric_inputs,
     }
 
 
@@ -452,7 +548,10 @@ def _build_forum_digest(forum_results: List[Dict[str, Any]]) -> str:
     return "\n\n".join(lines)
 
 
-def _build_founder_section(founder_inputs: Optional[FounderInputs]) -> str:
+def _build_founder_section(
+    founder_inputs: Optional[FounderInputs],
+    psychometric_summary: Optional[str] = None,
+) -> str:
     """
     Build the FOUNDER CONTEXT block for the Claude prompt.
 
@@ -460,40 +559,45 @@ def _build_founder_section(founder_inputs: Optional[FounderInputs]) -> str:
     prompt is unchanged for API callers that omit the questionnaire.
 
     Args:
-        founder_inputs: FounderInputs instance or None.
+        founder_inputs:       FounderInputs instance or None.
+        psychometric_summary: Optional Llama psychometric narrative to include.
 
     Returns:
         Formatted string section (with leading newline) or empty string.
     """
-    if not founder_inputs:
+    if not founder_inputs and not psychometric_summary:
         return ""
-
-    fi = founder_inputs
 
     lines = ["\n=== FOUNDER CONTEXT ==="]
 
-    if fi.problem_validation:
-        lines.append(f"Problem validation  : {fi.problem_validation}")
+    if founder_inputs:
+        fi = founder_inputs
 
-    if fi.solution_description:
-        lines.append(f"Proposed solution   : {fi.solution_description}")
+        if fi.problem_validation:
+            lines.append(f"Problem validation  : {fi.problem_validation}")
 
-    if fi.unfair_advantage:
-        lines.append(f"Unfair advantage    : {fi.unfair_advantage}")
+        if fi.solution_description:
+            lines.append(f"Proposed solution   : {fi.solution_description}")
 
-    if fi.potential_customers is not None:
-        lines.append(f"Estimated customers : {fi.potential_customers:,}")
+        if fi.unfair_advantage:
+            lines.append(f"Unfair advantage    : {fi.unfair_advantage}")
 
-    if fi.willingness_to_pay is not None:
-        wtp_str = f"${fi.willingness_to_pay:,.2f}/yr"
-        if fi.tam is not None:
-            wtp_str += f"  -> TAM ~${fi.tam:,.0f}"
-        lines.append(f"Willingness to pay  : {wtp_str}")
+        if fi.potential_customers is not None:
+            lines.append(f"Estimated customers : {fi.potential_customers:,}")
 
-    if fi.ltv is not None or fi.cac is not None:
-        ltv_str = f"${fi.ltv}" if fi.ltv is not None else "unknown"
-        cac_str = f"${fi.cac}" if fi.cac is not None else "unknown"
-        lines.append(f"LTV / CAC           : {ltv_str} / {cac_str}")
+        if fi.willingness_to_pay is not None:
+            wtp_str = f"${fi.willingness_to_pay:,.2f}/yr"
+            if fi.tam is not None:
+                wtp_str += f"  -> TAM ~${fi.tam:,.0f}"
+            lines.append(f"Willingness to pay  : {wtp_str}")
+
+        if fi.ltv is not None or fi.cac is not None:
+            ltv_str = f"${fi.ltv}" if fi.ltv is not None else "unknown"
+            cac_str = f"${fi.cac}" if fi.cac is not None else "unknown"
+            lines.append(f"LTV / CAC           : {ltv_str} / {cac_str}")
+
+    if psychometric_summary:
+        lines.append(f"\nFounder psychometric (Claude analysis):\n{psychometric_summary}")
 
     lines.append("")  # trailing blank line before TASK section
     return "\n".join(lines) + "\n"

@@ -614,10 +614,20 @@ body {
   background: var(--surface-1);
   border: 1px solid var(--border);
   border-radius: var(--radius-card);
-  padding: 28px 32px;
-  min-width: 160px;
+  padding: 24px 20px;
+  min-width: 140px;
   flex: 1;
-  max-width: 220px;
+  max-width: 180px;
+}
+
+/* Viability gauge — accented border + slightly larger value */
+.gauge-card.viability {
+  border-color: rgba(99, 102, 241, 0.5);
+  box-shadow: 0 0 16px rgba(99, 102, 241, 0.12);
+}
+
+.gauge-card.viability .gauge-value {
+  font-size: 34px;
 }
 
 .gauge-svg {
@@ -1019,6 +1029,243 @@ body {
   border-top: 1px solid var(--border);
 }
 
+/* ─── Verdict Banner ──────────────────────────── */
+#verdict-banner {
+  margin-bottom: 32px;
+}
+
+.verdict-banner {
+  border-radius: var(--radius-card);
+  padding: 24px 28px;
+  border-left: 5px solid;
+  background: var(--surface-1);
+  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.verdict-pursue  { border-left-color: var(--success); }
+.verdict-test    { border-left-color: var(--warning); }
+.verdict-avoid   { border-left-color: var(--danger); }
+
+.verdict-top {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.verdict-label {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 0.3px;
+}
+
+.verdict-pursue  .verdict-label { color: var(--success); }
+.verdict-test    .verdict-label { color: var(--warning); }
+.verdict-avoid   .verdict-label { color: var(--danger); }
+
+.verdict-confidence {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 3px 12px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-transform: capitalize;
+}
+
+.verdict-reasoning {
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+}
+
+.verdict-factors {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.verdict-factors li {
+  font-size: 13px;
+  color: var(--text-secondary);
+  padding: 6px 12px;
+  background: var(--surface-2);
+  border-radius: 8px;
+  position: relative;
+  padding-left: 24px;
+}
+
+.verdict-factors li::before {
+  content: '•';
+  position: absolute;
+  left: 10px;
+  color: var(--accent);
+}
+
+/* ─── Psychometric Card ───────────────────────── */
+.psychometric-card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: 28px;
+}
+
+.psych-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.psych-archetype {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.psych-archetype-icon {
+  font-size: 32px;
+}
+
+.psych-archetype-label {
+  font-size: 20px;
+  font-weight: 700;
+  text-transform: capitalize;
+  color: var(--text-primary);
+}
+
+.psych-meta {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.psych-badge {
+  padding: 5px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: capitalize;
+}
+
+.psych-risk-success { background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.3); color: var(--success); }
+.psych-risk-warning { background: rgba(245, 158, 11, 0.15);  border: 1px solid rgba(245, 158, 11, 0.3);  color: var(--warning); }
+.psych-risk-danger  { background: rgba(239, 68, 68, 0.15);   border: 1px solid rgba(239, 68, 68, 0.3);   color: var(--danger); }
+
+.psych-fit-score {
+  font-size: 14px;
+  color: var(--text-secondary);
+}
+
+.psych-fit-score strong {
+  color: var(--accent);
+}
+
+.psych-narratives {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.psych-narrative label {
+  display: block;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.psych-narrative p {
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-primary);
+}
+
+.psych-lists {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.psych-list-col { }
+
+.psych-list-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+
+.psych-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.psych-strengths li {
+  font-size: 13px;
+  color: var(--text-primary);
+  padding: 6px 10px 6px 22px;
+  background: rgba(16, 185, 129, 0.07);
+  border-radius: 8px;
+  position: relative;
+}
+
+.psych-strengths li::before {
+  content: '+';
+  position: absolute;
+  left: 8px;
+  color: var(--success);
+  font-weight: 700;
+}
+
+.psych-risks li {
+  font-size: 13px;
+  color: var(--text-primary);
+  padding: 6px 10px 6px 22px;
+  background: rgba(239, 68, 68, 0.07);
+  border-radius: 8px;
+  position: relative;
+}
+
+.psych-risks li::before {
+  content: '!';
+  position: absolute;
+  left: 9px;
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.psych-raw {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.psych-raw p {
+  font-size: 13px;
+  line-height: 1.75;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+}
+
 /* ═══════════════════════════════════════════════════════
    UTILITIES
 ═══════════════════════════════════════════════════════ */
@@ -1033,8 +1280,10 @@ body {
   .question-card      { padding: 24px 18px; }
   .swot-grid          { grid-template-columns: 1fr; }
   .founder-row        { grid-template-columns: 1fr; }
-  .score-gauges       { gap: 12px; }
-  .gauge-card         { min-width: 120px; padding: 20px 14px; max-width: 160px; }
+  .score-gauges       { gap: 10px; }
+  .gauge-card         { min-width: 110px; padding: 16px 10px; max-width: 150px; }
+  .psych-lists        { grid-template-columns: 1fr; }
+  .psych-narratives   { grid-template-columns: 1fr; }
   .gauge-value        { font-size: 26px; }
   .input-row          { grid-template-columns: 1fr; }
   .market-pill        { min-width: 130px; }
@@ -1046,4 +1295,85 @@ body {
 @media (max-width: 400px) {
   .question-nav { flex-direction: column-reverse; }
   .question-nav .btn { width: 100%; justify-content: center; }
+}
+
+/* ── Per-screen animated gradient blobs ── */
+
+/* Ensure screens can position the pseudo-element */
+.screen {
+  position: relative;
+  overflow: hidden;
+}
+
+/* Shared blob base */
+.screen::before {
+  content: "";
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  border-radius: 50%;
+  filter: blur(120px);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 1;
+}
+
+/* All direct children of .screen need z-index to stay above blob */
+.screen > * {
+  position: relative;
+  z-index: 1;
+}
+
+/* Screen 1 — Idea Input: Indigo blob */
+#screen-idea::before {
+  background: radial-gradient(circle, rgba(99, 102, 241, 0.45) 0%, transparent 70%);
+  animation: blob-drift-1 28s ease-in-out infinite;
+}
+
+/* Screen 2 — Questionnaire: Teal blob */
+#screen-questionnaire::before {
+  background: radial-gradient(circle, rgba(20, 184, 166, 0.35) 0%, transparent 70%);
+  animation: blob-drift-2 26s ease-in-out infinite;
+}
+
+/* Screen 3 — Loading: Amber blob */
+#screen-loading::before {
+  background: radial-gradient(circle, rgba(245, 158, 11, 0.28) 0%, transparent 70%);
+  animation: blob-drift-3 30s ease-in-out infinite;
+}
+
+/* Screen 4 — Results: Blue blob */
+#screen-results::before {
+  background: radial-gradient(circle, rgba(59, 130, 246, 0.32) 0%, transparent 70%);
+  animation: blob-drift-4 25s ease-in-out infinite;
+}
+
+@keyframes blob-drift-1 {
+  0%   { transform: translate(-10%, -10%) scale(1.0); }
+  25%  { transform: translate(60%, 10%)  scale(1.15); }
+  50%  { transform: translate(40%, 60%)  scale(0.95); }
+  75%  { transform: translate(-5%, 50%)  scale(1.10); }
+  100% { transform: translate(-10%, -10%) scale(1.0); }
+}
+
+@keyframes blob-drift-2 {
+  0%   { transform: translate(70%, 5%)   scale(1.0); }
+  33%  { transform: translate(10%, 55%)  scale(1.12); }
+  66%  { transform: translate(65%, 65%)  scale(0.92); }
+  100% { transform: translate(70%, 5%)   scale(1.0); }
+}
+
+@keyframes blob-drift-3 {
+  0%   { transform: translate(30%, -15%) scale(1.05); }
+  25%  { transform: translate(65%, 30%)  scale(0.95); }
+  50%  { transform: translate(20%, 65%)  scale(1.15); }
+  75%  { transform: translate(-5%, 25%)  scale(1.00); }
+  100% { transform: translate(30%, -15%) scale(1.05); }
+}
+
+@keyframes blob-drift-4 {
+  0%   { transform: translate(-5%, 60%)  scale(1.0); }
+  30%  { transform: translate(60%, 40%)  scale(1.10); }
+  60%  { transform: translate(55%, -5%)  scale(0.93); }
+  100% { transform: translate(-5%, 60%)  scale(1.0); }
 }

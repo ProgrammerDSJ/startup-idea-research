@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -92,7 +92,9 @@
         <div class="question-card" data-step="3">
           <div class="question-number">Q3</div>
           <h3>What is your solution?</h3>
-          <p class="question-hint">Describe how your product/service solves the problem.</p>
+          <p class="question-hint">Describe how your product/service solves the problem. Explain in detail as how it is different from 
+            other currently existing competitors.
+          </p>
           <textarea
             class="q-input"
             id="q3-input"
@@ -191,24 +193,42 @@
         </div>
 
         <div class="stage-card" data-stage="5">
-          <div class="stage-icon">🤖</div>
+          <div class="stage-icon">🧠</div>
           <div class="stage-info">
-            <div class="stage-label">Deep AI analysis (Claude Sonnet)</div>
-            <div class="stage-desc">Synthesizing SWOT, profiles, and market metrics</div>
+            <div class="stage-label">Psychometric analysis</div>
+            <div class="stage-desc">Evaluating founder-market fit via Groq</div>
           </div>
           <div class="stage-status pending">⏳</div>
         </div>
 
         <div class="stage-card" data-stage="6">
-          <div class="stage-icon">📊</div>
+          <div class="stage-icon">🤖</div>
           <div class="stage-info">
-            <div class="stage-label">Computing scores</div>
-            <div class="stage-desc">Calculating uniqueness, risk, and competition</div>
+            <div class="stage-label">Deep AI analysis</div>
+            <div class="stage-desc">Synthesizing SWOT, profiles, and market metrics</div>
           </div>
           <div class="stage-status pending">⏳</div>
         </div>
 
         <div class="stage-card" data-stage="7">
+          <div class="stage-icon">📊</div>
+          <div class="stage-info">
+            <div class="stage-label">Computing 5 metric scores</div>
+            <div class="stage-desc">Uniqueness, competition, execution, risk, viability</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+        <div class="stage-card" data-stage="8">
+          <div class="stage-icon">⚖️</div>
+          <div class="stage-info">
+            <div class="stage-label">Generating final verdict</div>
+            <div class="stage-desc">Holistic pursue / test / do not pursue decision</div>
+          </div>
+          <div class="stage-status pending">⏳</div>
+        </div>
+
+        <div class="stage-card" data-stage="9">
           <div class="stage-icon">📋</div>
           <div class="stage-info">
             <div class="stage-label">Assembling report</div>
@@ -240,9 +260,12 @@
     <div class="results-container">
 
       <div class="results-header">
-        <div class="results-brand">⚡ IdeaValidator</div>
+        <div class="results-brand">⚡ Startup Copilot</div>
         <button id="start-over-btn" class="btn btn-ghost btn-sm">← Start Over</button>
       </div>
+
+      <!-- Final Verdict Banner -->
+      <div id="verdict-banner"></div>
 
       <!-- Idea + Score Gauges -->
       <div class="scores-section">
@@ -261,19 +284,37 @@
           <div class="gauge-card">
             <svg class="gauge-svg" viewBox="0 0 120 120">
               <circle class="gauge-bg" cx="60" cy="60" r="50"/>
+              <circle class="gauge-fill" id="gauge-competition" cx="60" cy="60" r="50"/>
+            </svg>
+            <div class="gauge-value" id="gauge-competition-val">—</div>
+            <div class="gauge-label">Competition</div>
+          </div>
+
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 120 120">
+              <circle class="gauge-bg" cx="60" cy="60" r="50"/>
+              <circle class="gauge-fill" id="gauge-execution" cx="60" cy="60" r="50"/>
+            </svg>
+            <div class="gauge-value" id="gauge-execution-val">—</div>
+            <div class="gauge-label">Execution</div>
+          </div>
+
+          <div class="gauge-card">
+            <svg class="gauge-svg" viewBox="0 0 120 120">
+              <circle class="gauge-bg" cx="60" cy="60" r="50"/>
               <circle class="gauge-fill" id="gauge-risk" cx="60" cy="60" r="50"/>
             </svg>
             <div class="gauge-value" id="gauge-risk-val">—</div>
             <div class="gauge-label">Risk</div>
           </div>
 
-          <div class="gauge-card">
+          <div class="gauge-card viability">
             <svg class="gauge-svg" viewBox="0 0 120 120">
               <circle class="gauge-bg" cx="60" cy="60" r="50"/>
-              <circle class="gauge-fill" id="gauge-competition" cx="60" cy="60" r="50"/>
+              <circle class="gauge-fill" id="gauge-viability" cx="60" cy="60" r="50"/>
             </svg>
-            <div class="gauge-value" id="gauge-competition-val">—</div>
-            <div class="gauge-label">Competition</div>
+            <div class="gauge-value" id="gauge-viability-val">—</div>
+            <div class="gauge-label">Viability</div>
           </div>
 
         </div>
@@ -283,6 +324,12 @@
       <div class="result-section" id="founder-section">
         <h2 class="section-title">👤 Founder Validation</h2>
         <div class="founder-card" id="founder-card"></div>
+      </div>
+
+      <!-- Psychometric Profile -->
+      <div class="result-section hidden" id="psychometric-section">
+        <h2 class="section-title">🧠 Founder Psychometric Profile</h2>
+        <div class="psychometric-card" id="psychometric-card"></div>
       </div>
 
       <!-- Market Intelligence -->
@@ -361,6 +408,6 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+  <script src="app.js?v=4"></script>
 </body>
 </html>

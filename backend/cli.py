@@ -207,9 +207,11 @@ def print_result(result: AnalyzeResponse) -> None:
 
     # -- Scores ---------------------------------------------------------------
     _section("VALIDATION SCORES")
-    print(f"    Uniqueness :  {result.uniqueness:>3}/100")
-    print(f"    Risk       :  {result.risk:>3}/100")
-    print(f"    Competition:  {result.competition:>3}/100")
+    print(f"    Uniqueness          :  {result.uniqueness:>3}/100  (high = good)")
+    print(f"    Market Competition  :  {result.market_competition:>3}/100  (low  = good)")
+    print(f"    Execution Difficulty:  {result.execution_difficulty:>3}/100  (low  = good)")
+    print(f"    Risk                :  {result.risk:>3}/100  (low  = good)")
+    print(f"    Viability           :  {result.viability:>3}/100  (high = good)")
 
     # -- Search angles --------------------------------------------------------
     _section(f"SEARCH ANGLES EXPLORED  ({len(result.search_angles)})")

@@ -6,7 +6,12 @@
       "Bash(python:*)",
       "WebFetch(domain:docs.exa.ai)",
       "WebFetch(domain:exa.ai)",
-      "Bash(xargs wc:*)"
+      "Bash(xargs wc:*)",
+      "Bash(\"D:\\\\Hackathon\\\\m-indicator AI Hackathon\\\\startup-idea-research\\\\backend\\\\venv\\\\Scripts\\\\pip.exe\" install:*)",
+      "Bash(\"D:\\\\Hackathon\\\\m-indicator AI Hackathon\\\\startup-idea-research\\\\backend\\\\venv\\\\Scripts\\\\pip.exe\" show:*)",
+      "Bash(venvScriptspython.exe:*)",
+      "Bash(\"D:\\\\Hackathon\\\\m-indicator AI Hackathon\\\\startup-idea-research\\\\backend\\\\venv\\\\Scripts\\\\python.exe\":*)",
+      "Bash(python3:*)"
     ]
   }
 }

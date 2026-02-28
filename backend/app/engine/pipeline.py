@@ -1,15 +1,18 @@
 """
-Pipeline orchestrator for the Startup Idea Validator — Deep Intelligence Edition.
+Pipeline orchestrator for the Startup Idea Validator.
 
-Runs the full analysis flow in seven ordered stages:
+Runs the full analysis flow in nine ordered stages:
 
-  1. Fragment      — Claude Haiku decomposes the idea into multiple search queries
-  2. Multi-search  — Exa runs each query, results are merged and deduplicated
-  3. Extract       — Claude Haiku (or heuristic) identifies real competitor names
-  4. Forum search  — Exa targets Reddit/HN/ProductHunt/Quora for user complaints
-  5. Deep analyse  — Claude Sonnet synthesises SWOT, market metrics, competitor profiles
-  6. Score         — Deterministic formulas compute uniqueness / risk / competition
-  7. Assemble      — Package everything into a typed AnalyzeResponse
+  1. Fragment       — Claude Haiku decomposes the idea into multiple search queries
+  2. Multi-search   — Exa runs each query, results are merged and deduplicated
+  3. Extract        — Claude Haiku (or heuristic) identifies real competitor names
+  4. Forum search   — Exa targets Reddit/HN/ProductHunt/Quora for user complaints
+  5. Psychometric   — Claude analyses founder psychometric profile
+  6. Deep analyse   — Claude Sonnet synthesises SWOT, market metrics, competitor profiles,
+                      and metric_inputs for scoring
+  7. Score          — 5 formula-driven metrics computed from metric_inputs
+  8. Final verdict  — Claude Sonnet synthesises holistic pursue/test/do_not_pursue verdict
+  9. Assemble       — Package everything into a typed AnalyzeResponse
 
 All stage logic lives in dedicated modules; this file only orchestrates them.
 """
@@ -20,6 +23,8 @@ from .fragmenter import fragment_idea
 from .research import extract_competitors, fetch_forum_insights, multi_fetch
 from .scoring import compute_all_scores
 from .deep_research import run_deep_analysis
+from .psychometric import run_psychometric_analysis
+from .final_verdict import compute_final_verdict
 from ..models.schema import (
     AnalyzeResponse,
     FounderInputs,
@@ -99,7 +104,7 @@ def run_pipeline(
     founder_inputs: Optional[FounderInputs] = None,
 ) -> AnalyzeResponse:
     """
-    Execute the complete deep startup idea validation pipeline end-to-end.
+    Execute the complete startup idea validation pipeline end-to-end.
 
     Pipeline stages
     ---------------
@@ -107,12 +112,12 @@ def run_pipeline(
     2. **Multi-search**  - Each query is sent to Exa; results are deduplicated.
     3. **Extract**       - Claude Haiku (or heuristic) identifies real company names.
     4. **Forum search**  - Exa searches Reddit/HN/ProductHunt/Quora for user complaints.
-    5. **Deep analyse**  - Claude Sonnet produces SWOT, market metrics, and per-
-                          competitor profiles (gaps only if evidenced; failure
-                          reasons only if found in research).
-    6. **Score**         - Uniqueness, risk, and competition are computed from the
-                          competitor count using Phase-1 formulas.
-    7. **Assemble**      - All outputs are packaged into an AnalyzeResponse object.
+    5. **Psychometric**  - Claude analyses the founder profile.
+    6. **Deep analyse**  - Claude Sonnet produces SWOT, market metrics, competitor
+                          profiles, and metric_inputs sub-factors.
+    7. **Score**         - 5 formula-driven metrics computed from metric_inputs.
+    8. **Final verdict** - Claude Sonnet produces holistic pursue/test/do_not_pursue.
+    9. **Assemble**      - All outputs are packaged into an AnalyzeResponse object.
 
     Args:
         idea:           The startup idea string provided by the user (via API or CLI).
@@ -144,28 +149,28 @@ def run_pipeline(
     # ------------------------------------------------------------------
     # Stage 1 — Fragment the idea into multiple targeted search queries
     # ------------------------------------------------------------------
-    logger.info("[1/7] Fragmenting idea into search angles")
+    logger.info("[1/9] Fragmenting idea into search angles")
     queries: List[str] = fragment_idea(idea)
     logger.info("      Generated %d search angle(s): %s", len(queries), queries)
 
     # ------------------------------------------------------------------
     # Stage 2 — Run all queries through Exa and merge results
     # ------------------------------------------------------------------
-    logger.info("[2/7] Running multi-angle web search (%d queries)", len(queries))
+    logger.info("[2/9] Running multi-angle web search (%d queries)", len(queries))
     all_results: List[Dict[str, Any]] = multi_fetch(queries, max_per_query=7)
     logger.info("      Total deduplicated results: %d", len(all_results))
 
     # ------------------------------------------------------------------
     # Stage 3 — Extract real competitor names from the merged results
     # ------------------------------------------------------------------
-    logger.info("[3/7] Extracting competitor names (AI-powered)")
+    logger.info("[3/9] Extracting competitor names (AI-powered)")
     competitors: List[str] = extract_competitors(all_results, idea)
     logger.info("      Identified %d competitor(s): %s", len(competitors), competitors)
 
     # ------------------------------------------------------------------
     # Stage 4 — Forum research (user complaints about competitors)
     # ------------------------------------------------------------------
-    logger.info("[4/7] Fetching forum insights (Reddit, HN, ProductHunt, Quora)")
+    logger.info("[4/9] Fetching forum insights (Reddit, HN, ProductHunt, Quora)")
     try:
         forum_results: List[Dict[str, Any]] = fetch_forum_insights(competitors, idea)
         logger.info("      Forum results: %d", len(forum_results))
@@ -174,15 +179,37 @@ def run_pipeline(
         forum_results = []
 
     # ------------------------------------------------------------------
-    # Stage 5 — Deep competitive intelligence analysis (Claude Sonnet)
+    # Stage 5 — Founder psychometric analysis (Claude)
     # ------------------------------------------------------------------
-    logger.info("[5/7] Running deep competitive analysis (Claude Sonnet)")
+    logger.info("[5/9] Running founder psychometric analysis (Claude)")
+    psychometric = None
+    if founder_inputs:
+        psychometric = run_psychometric_analysis(founder_inputs)
+        if psychometric:
+            logger.info(
+                "      Psychometric: archetype=%s fit_score=%.0f",
+                psychometric.personality_archetype,
+                psychometric.founder_fit_score,
+            )
+        else:
+            logger.info("      Psychometric unavailable -- continuing with defaults")
+    else:
+        logger.info("      No founder inputs -- skipping psychometric analysis")
+
+    founder_fit_score = psychometric.founder_fit_score if psychometric else 50.0
+    psychometric_summary = psychometric.raw_analysis if psychometric else None
+
+    # ------------------------------------------------------------------
+    # Stage 6 — Deep competitive intelligence analysis (Claude Sonnet)
+    # ------------------------------------------------------------------
+    logger.info("[6/9] Running deep competitive analysis (Claude Sonnet)")
     analysis: Dict[str, Any] = run_deep_analysis(
         idea,
         all_results,
         forum_results,
         competitors,
         founder_inputs,
+        psychometric_summary=psychometric_summary,
     )
 
     swot = analysis["swot"]
@@ -190,34 +217,61 @@ def run_pipeline(
     competitor_profiles = analysis["competitor_profiles"]
     summary = analysis["summary"]
     ten_x_assessment = analysis.get("ten_x_assessment", "")
+    metric_inputs: Dict[str, float] = analysis.get("metric_inputs", {})
 
     logger.info(
-        "      SWOT: %d S / %d W / %d O / %d T | profiles: %d",
+        "      SWOT: %d S / %d W / %d O / %d T | profiles: %d | metric_inputs: %d keys",
         len(swot.strengths),
         len(swot.weaknesses),
         len(swot.opportunities),
         len(swot.threats),
         len(competitor_profiles),
+        len(metric_inputs),
     )
 
     # ------------------------------------------------------------------
-    # Stage 6 — Compute quantitative scores
+    # Stage 7 — Compute 5 quantitative scores
     # ------------------------------------------------------------------
-    logger.info("[6/7] Computing validation scores")
-    scores: Dict[str, int] = compute_all_scores(competitors)
+    logger.info("[7/9] Computing 5 metric scores")
+    scores: Dict[str, int] = compute_all_scores(metric_inputs, founder_fit_score)
 
     # ------------------------------------------------------------------
-    # Stage 7 — Assemble response
+    # Stage 8 — Final verdict (Claude Sonnet)
     # ------------------------------------------------------------------
-    logger.info("[7/7] Assembling final response")
+    logger.info("[8/9] Generating final verdict (Claude Sonnet)")
     unit_economics = assess_unit_economics(founder_inputs)
+    final_verdict = compute_final_verdict(
+        idea=idea,
+        scores=scores,
+        unit_economics=unit_economics,
+        psychometric=psychometric,
+        swot=swot,
+        market_metrics=market_metrics,
+        competitor_profiles=competitor_profiles,
+        summary=summary,
+    )
+    if final_verdict:
+        logger.info(
+            "      Final verdict: %s (confidence=%s)",
+            final_verdict.verdict,
+            final_verdict.confidence,
+        )
+    else:
+        logger.info("      Final verdict unavailable -- continuing without it")
+
+    # ------------------------------------------------------------------
+    # Stage 9 — Assemble response
+    # ------------------------------------------------------------------
+    logger.info("[9/9] Assembling final response")
 
     response = AnalyzeResponse(
         idea=idea,
         search_angles=queries,
         uniqueness=scores["uniqueness"],
+        market_competition=scores["market_competition"],
+        execution_difficulty=scores["execution_difficulty"],
         risk=scores["risk"],
-        competition=scores["competition"],
+        viability=scores["viability"],
         swot=swot,
         market_metrics=market_metrics,
         competitors=competitors,
@@ -226,13 +280,17 @@ def run_pipeline(
         ten_x_assessment=ten_x_assessment,
         founder_inputs=founder_inputs,
         unit_economics=unit_economics,
+        psychometric_analysis=psychometric,
+        final_verdict=final_verdict,
     )
 
     logger.info(
-        "Pipeline COMPLETE -- uniqueness=%d risk=%d competition=%d competitors=%d",
+        "Pipeline COMPLETE -- uniqueness=%d comp=%d exec=%d risk=%d viability=%d competitors=%d",
         response.uniqueness,
+        response.market_competition,
+        response.execution_difficulty,
         response.risk,
-        response.competition,
+        response.viability,
         len(response.competitors),
     )
     logger.info("-" * 60)

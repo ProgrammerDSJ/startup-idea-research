@@ -3,7 +3,7 @@
    Pure Vanilla JS · No framework · No build step
 ═══════════════════════════════════════════════════════════════ */
 
-const API_URL = "http://localhost:5000";
+const API_URL = "http://localhost:8000";   // matches uvicorn default port
 
 // ─── Application State ───────────────────────────────────────────
 const state = {
@@ -154,7 +154,8 @@ const QuestionFlow = {
 
 // ─── Stage Timer ─────────────────────────────────────────────────
 //  Realistic delays that mirror real pipeline latency (ms)
-const STAGE_DELAYS = [4000, 35000, 8000, 15000, 50000, 2000, 2000];
+//  9 stages: fragment, search, extract, forum, psychometric, deep-AI, score, verdict, assemble
+const STAGE_DELAYS = [4000, 35000, 8000, 15000, 6000, 50000, 2000, 6000, 2000];
 
 const StageTimer = {
   _current: 0,
@@ -176,8 +177,8 @@ const StageTimer = {
   },
 
   _activate(n) {
-    if (this._cancelled || n > 7) {
-      if (!this._cancelled && n > 7) this._markDone(7);
+    if (this._cancelled || n > 9) {
+      if (!this._cancelled && n > 9) this._markDone(9);
       return;
     }
     this._current = n;
@@ -207,7 +208,7 @@ const StageTimer = {
     this._cancelled = true;
     this._timers.forEach(t => clearTimeout(t));
     this._timers = [];
-    for (let i = 1; i <= 7; i++) this._markDone(i);
+    for (let i = 1; i <= 9; i++) this._markDone(i);
     return new Promise(resolve => setTimeout(resolve, 400));
   },
 };
@@ -317,13 +318,22 @@ const ResultRenderer = {
     const ideaEl = document.getElementById("idea-display");
     if (ideaEl) ideaEl.textContent = `"${state.idea}"`;
 
-    // Scores are top-level fields on the response, not nested under 'scores'
-    ScoreGauge.animate("gauge-uniqueness",  "gauge-uniqueness-val",  +(r.uniqueness  ?? 0), "positive");
-    ScoreGauge.animate("gauge-risk",        "gauge-risk-val",        +(r.risk        ?? 0), "negative");
-    ScoreGauge.animate("gauge-competition", "gauge-competition-val", +(r.competition ?? 0), "negative");
+    // 5 score gauges (top-level fields on the response)
+    ScoreGauge.animate("gauge-uniqueness",  "gauge-uniqueness-val",  +(r.uniqueness          ?? 0), "positive");
+    ScoreGauge.animate("gauge-competition", "gauge-competition-val", +(r.market_competition  ?? 0), "negative");
+    ScoreGauge.animate("gauge-execution",   "gauge-execution-val",   +(r.execution_difficulty ?? 0), "negative");
+    ScoreGauge.animate("gauge-risk",        "gauge-risk-val",        +(r.risk                ?? 0), "negative");
+    ScoreGauge.animate("gauge-viability",   "gauge-viability-val",   +(r.viability           ?? 0), "positive");
+
+    // Final verdict banner (shown at the top of results)
+    this._renderVerdict(r.final_verdict);
 
     // founder_inputs (echoed), unit_economics verdict, ten_x_assessment are all top-level
     this._renderFounder(r.founder_inputs, r.unit_economics, r.ten_x_assessment);
+
+    // Psychometric profile section — hidden from UI (still used by Claude for verdict)
+    // this._renderPsychometric(r.psychometric_analysis);
+
     this._renderMarket(r.market_metrics);
     this._renderSWOT(r.swot);
     // competitor_profiles is the object array; competitors is just a flat name list
@@ -489,10 +499,11 @@ const ResultRenderer = {
     const shutdownText = Array.isArray(c.shutdown_reasons) && c.shutdown_reasons.length ? c.shutdown_reasons.join(" • ") : "";
 
     const details = [
-      c.how_they_grew && `<div class="comp-detail"><div class="comp-detail-label">How They Grew</div><div class="comp-detail-text">${escHtml(c.how_they_grew)}</div></div>`,
-      gapsText        && `<div class="comp-detail"><div class="comp-detail-label">Current Gaps</div><div class="comp-detail-text">${escHtml(gapsText)}</div></div>`,
-      shutdownText    && `<div class="comp-detail"><div class="comp-detail-label">Shutdown Reasons</div><div class="comp-detail-text">${escHtml(shutdownText)}</div></div>`,
-      c.key_lesson    && `<div class="comp-detail"><div class="comp-detail-label">Key Lesson</div><div class="comp-detail-text">${escHtml(c.key_lesson)}</div></div>`,
+      c.how_they_grew   && `<div class="comp-detail"><div class="comp-detail-label">How They Grew</div><div class="comp-detail-text">${escHtml(c.how_they_grew)}</div></div>`,
+      c.business_model  && `<div class="comp-detail"><div class="comp-detail-label">Business Model</div><div class="comp-detail-text">${escHtml(c.business_model)}</div></div>`,
+      gapsText          && `<div class="comp-detail"><div class="comp-detail-label">Current Gaps</div><div class="comp-detail-text">${escHtml(gapsText)}</div></div>`,
+      shutdownText      && `<div class="comp-detail"><div class="comp-detail-label">Shutdown Reasons</div><div class="comp-detail-text">${escHtml(shutdownText)}</div></div>`,
+      c.key_lesson      && `<div class="comp-detail"><div class="comp-detail-label">Key Lesson</div><div class="comp-detail-text">${escHtml(c.key_lesson)}</div></div>`,
     ].filter(Boolean).join("");
 
     return `<div class="competitor-card">
@@ -507,6 +518,94 @@ const ResultRenderer = {
         ${details || '<div class="comp-detail-text" style="color:var(--text-secondary)">No additional details available.</div>'}
       </div>
     </div>`;
+  },
+
+  _renderVerdict(fv) {
+    const banner = document.getElementById("verdict-banner");
+    if (!banner) return;
+    if (!fv) { banner.innerHTML = ""; return; }
+
+    const clsMap = {
+      pursue:         "verdict-pursue",
+      test:           "verdict-test",
+      do_not_pursue:  "verdict-avoid",
+    };
+    const labelMap = {
+      pursue:        "✓ PURSUE",
+      test:          "~ WORTH TESTING",
+      do_not_pursue: "✗ DO NOT PURSUE",
+    };
+    const cls   = clsMap[fv.verdict]  || "verdict-test";
+    const label = labelMap[fv.verdict] || "~ WORTH TESTING";
+    const confBadge = `<span class="verdict-confidence">${escHtml(fv.confidence)} confidence</span>`;
+
+    const factorsHtml = Array.isArray(fv.key_factors) && fv.key_factors.length
+      ? `<ul class="verdict-factors">${fv.key_factors.map(f => `<li>${escHtml(f)}</li>`).join("")}</ul>`
+      : "";
+
+    banner.innerHTML = `
+      <div class="verdict-banner ${cls}">
+        <div class="verdict-top">
+          <span class="verdict-label">${label}</span>
+          ${confBadge}
+        </div>
+        <p class="verdict-reasoning">${escHtml(fv.reasoning || "")}</p>
+        ${factorsHtml}
+      </div>`;
+  },
+
+  _renderPsychometric(pa) {
+    const section = document.getElementById("psychometric-section");
+    const card    = document.getElementById("psychometric-card");
+    if (!section || !card) return;
+
+    if (!pa) {
+      section.classList.add("hidden");
+      return;
+    }
+
+    section.classList.remove("hidden");
+
+    const archetypeIcon = {
+      visionary:  "🔭",
+      executor:   "⚙️",
+      analyst:    "📐",
+      connector:  "🤝",
+    }[pa.personality_archetype] || "🧠";
+
+    const riskColor = { low: "success", medium: "warning", high: "danger" }[pa.risk_tolerance] || "warning";
+
+    const strengthsHtml = Array.isArray(pa.key_strengths) && pa.key_strengths.length
+      ? `<ul class="psych-list psych-strengths">${pa.key_strengths.map(s => `<li>${escHtml(s)}</li>`).join("")}</ul>`
+      : "";
+
+    const risksHtml = Array.isArray(pa.key_risks) && pa.key_risks.length
+      ? `<ul class="psych-list psych-risks">${pa.key_risks.map(r => `<li>${escHtml(r)}</li>`).join("")}</ul>`
+      : "";
+
+    card.innerHTML = `
+      <div class="psych-header">
+        <div class="psych-archetype">
+          <span class="psych-archetype-icon">${archetypeIcon}</span>
+          <span class="psych-archetype-label">${escHtml(pa.personality_archetype)}</span>
+        </div>
+        <div class="psych-meta">
+          <span class="psych-badge psych-risk-${riskColor}">Risk tolerance: ${escHtml(pa.risk_tolerance)}</span>
+          <span class="psych-fit-score">Fit score: <strong>${Math.round(pa.founder_fit_score)}/100</strong></span>
+        </div>
+      </div>
+      <div class="psych-narratives">
+        ${pa.execution_capability ? `<div class="psych-narrative"><label>Execution Capability</label><p>${escHtml(pa.execution_capability)}</p></div>` : ""}
+        ${pa.market_intuition     ? `<div class="psych-narrative"><label>Market Intuition</label><p>${escHtml(pa.market_intuition)}</p></div>` : ""}
+        ${pa.founder_market_fit   ? `<div class="psych-narrative"><label>Founder-Market Fit</label><p>${escHtml(pa.founder_market_fit)}</p></div>` : ""}
+      </div>
+      ${strengthsHtml || risksHtml ? `
+      <div class="psych-lists">
+        ${strengthsHtml ? `<div class="psych-list-col"><div class="psych-list-title">Key Strengths</div>${strengthsHtml}</div>` : ""}
+        ${risksHtml     ? `<div class="psych-list-col"><div class="psych-list-title">Key Risks</div>${risksHtml}</div>` : ""}
+      </div>` : ""}
+      ${pa.raw_analysis ? `<div class="psych-raw"><div class="psych-list-title">Full Analysis</div><p>${escHtml(pa.raw_analysis)}</p></div>` : ""}
+    `;
   },
 
   _renderAngles(queries) {
@@ -582,6 +681,16 @@ function resetApp() {
   const shutdownList = document.getElementById("competitors-shutdown");
   if (activeList) activeList.classList.remove("hidden");
   if (shutdownList) shutdownList.classList.add("hidden");
+
+  // Clear verdict banner and psychometric section
+  const verdictBanner = document.getElementById("verdict-banner");
+  if (verdictBanner) verdictBanner.innerHTML = "";
+
+  const psychSection = document.getElementById("psychometric-section");
+  if (psychSection) psychSection.classList.add("hidden");
+
+  const psychCard = document.getElementById("psychometric-card");
+  if (psychCard) psychCard.innerHTML = "";
 
   // Restore textarea border
   const ideaInput = document.getElementById("idea-input");

@@ -2,12 +2,14 @@
 Pydantic request and response schemas for the Startup Idea Validator API.
 
 Phase-2 schemas add deep competitive intelligence:
-  - SWOTAnalysis       — strengths, weaknesses, opportunities, threats
-  - MarketMetrics      — qualitative market characteristics
-  - CompetitorProfile  — per-company deep profile (active winners + failed players)
-  - FounderInputs      — structured founder questionnaire answers
+  - SWOTAnalysis            — strengths, weaknesses, opportunities, threats
+  - MarketMetrics           — qualitative market characteristics
+  - CompetitorProfile       — per-company deep profile (active winners + failed players)
+  - FounderInputs           — structured founder questionnaire answers
   - UnitEconomicsAssessment — LTV:CAC viability verdict
-  - AnalyzeResponse    — full enriched response
+  - PsychometricAnalysis    — Claude founder psychometric profile
+  - FinalVerdict            — Claude holistic pursue/test/do_not_pursue verdict
+  - AnalyzeResponse         — full enriched response
 """
 
 from typing import List, Literal, Optional
@@ -88,6 +90,101 @@ class UnitEconomicsAssessment(BaseModel):
     reason: str = Field(
         ...,
         description="Short explanation of the verdict.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Psychometric analysis (Llama 3.3 70B via Groq)
+# ---------------------------------------------------------------------------
+
+
+class PsychometricAnalysis(BaseModel):
+    """
+    Founder psychometric profile produced by Claude.
+
+    Attributes:
+        personality_archetype: Primary founder archetype.
+        risk_tolerance:        Founder's risk appetite.
+        execution_capability:  Qualitative narrative on execution ability.
+        market_intuition:      Qualitative narrative on market understanding.
+        founder_market_fit:    Qualitative narrative on founder-market alignment.
+        founder_fit_score:     Numeric score 0-100 feeding Viability metric.
+        key_strengths:         List of identified founder strengths.
+        key_risks:             List of identified founder risks.
+        raw_analysis:          Full Claude narrative shown in the UI.
+    """
+
+    personality_archetype: Literal["visionary", "executor", "analyst", "connector"] = Field(
+        ...,
+        description="Primary founder personality archetype.",
+    )
+    risk_tolerance: Literal["low", "medium", "high"] = Field(
+        ...,
+        description="Founder's risk appetite.",
+    )
+    execution_capability: str = Field(
+        default="",
+        description="Qualitative narrative about execution ability.",
+    )
+    market_intuition: str = Field(
+        default="",
+        description="Qualitative narrative about market understanding.",
+    )
+    founder_market_fit: str = Field(
+        default="",
+        description="Qualitative narrative about founder-market alignment.",
+    )
+    founder_fit_score: float = Field(
+        ...,
+        ge=0,
+        le=100,
+        description="Numeric founder-market fit score (0-100).",
+    )
+    key_strengths: List[str] = Field(
+        default_factory=list,
+        description="Identified founder strengths.",
+    )
+    key_risks: List[str] = Field(
+        default_factory=list,
+        description="Identified founder risks.",
+    )
+    raw_analysis: str = Field(
+        default="",
+        description="Full Llama psychometric narrative.",
+    )
+
+
+# ---------------------------------------------------------------------------
+# Final verdict (Claude Sonnet holistic synthesis)
+# ---------------------------------------------------------------------------
+
+
+class FinalVerdict(BaseModel):
+    """
+    Holistic pursue/test/do_not_pursue verdict from Claude Sonnet.
+
+    Attributes:
+        verdict:      The binary recommendation.
+        confidence:   Model confidence in the verdict.
+        reasoning:    2-3 sentence holistic explanation.
+        key_factors:  Bullet points driving the decision.
+    """
+
+    verdict: Literal["pursue", "test", "do_not_pursue"] = Field(
+        ...,
+        description="Holistic investment verdict.",
+    )
+    confidence: Literal["high", "medium", "low"] = Field(
+        ...,
+        description="Confidence level in the verdict.",
+    )
+    reasoning: str = Field(
+        ...,
+        description="2-3 sentence holistic explanation of the verdict.",
+    )
+    key_factors: List[str] = Field(
+        default_factory=list,
+        description="Key factors driving the verdict.",
     )
 
 
@@ -207,6 +304,14 @@ class CompetitorProfile(BaseModel):
         default="",
         description="Key growth narrative (populated for active/acquired companies).",
     )
+    business_model: str = Field(
+        default="",
+        description=(
+            "Revenue model and monetization strategy. For active companies: how they make money "
+            "(pricing, subscriptions, ads, marketplace cut, etc.) and any known unit economics signals. "
+            "For shutdown companies: how they lost money or failed to monetize."
+        ),
+    )
     current_gaps: List[str] = Field(
         default_factory=list,
         description=(
@@ -234,19 +339,23 @@ class AnalyzeResponse(BaseModel):
     Full deep-intelligence analysis result returned by the validation pipeline.
 
     Attributes:
-        idea:                Original startup idea string.
-        search_angles:       The distinct search queries that were executed.
-        uniqueness:          How novel the idea is (0=saturated, 100=unique).
-        risk:                Competitive risk level (0=low, 100=extreme).
-        competition:         Market saturation (0=empty, 100=extreme).
-        swot:                Full SWOT analysis framed for a new entrant.
-        market_metrics:      Qualitative market characteristics.
-        competitors:         Flat deduplicated list of competitor names.
-        competitor_profiles: Deep per-company profiles.
-        summary:             Comprehensive narrative analysis.
-        ten_x_assessment:    Claude's 1-2 sentence 10x comparison (empty if no solution given).
-        founder_inputs:      Echoed founder questionnaire answers with computed TAM.
-        unit_economics:      LTV:CAC viability verdict (None if not provided).
+        idea:                  Original startup idea string.
+        search_angles:         The distinct search queries that were executed.
+        uniqueness:            Metric 1 — how novel the idea is (0=saturated, 100=unique).
+        market_competition:    Metric 2 — market competitiveness (0=empty, 100=extreme).
+        execution_difficulty:  Metric 3 — execution difficulty (0=easy, 100=very hard).
+        risk:                  Metric 4 — overall risk score (0=low, 100=extreme).
+        viability:             Metric 5 — startup viability (0=unviable, 100=excellent).
+        swot:                  Full SWOT analysis framed for a new entrant.
+        market_metrics:        Qualitative market characteristics.
+        competitors:           Flat deduplicated list of competitor names.
+        competitor_profiles:   Deep per-company profiles.
+        summary:               Comprehensive narrative analysis.
+        ten_x_assessment:      Claude's 1-2 sentence 10x comparison (empty if no solution).
+        founder_inputs:        Echoed founder questionnaire answers with computed TAM.
+        unit_economics:        LTV:CAC viability verdict (None if not provided).
+        psychometric_analysis: Claude founder psychometric profile (None if unavailable).
+        final_verdict:         Claude holistic verdict (None if unavailable).
     """
 
     idea: str = Field(..., description="The original startup idea.")
@@ -254,9 +363,26 @@ class AnalyzeResponse(BaseModel):
         default_factory=list,
         description="Search queries executed during the research phase.",
     )
-    uniqueness: int = Field(..., ge=0, le=100, description="Uniqueness score (0-100).")
-    risk: int = Field(..., ge=0, le=100, description="Risk level (0-100).")
-    competition: int = Field(..., ge=0, le=100, description="Competition level (0-100).")
+    uniqueness: int = Field(
+        ..., ge=0, le=100,
+        description="Metric 1 — Uniqueness score (0=saturated, 100=unique).",
+    )
+    market_competition: int = Field(
+        ..., ge=0, le=100,
+        description="Metric 2 — Market competitiveness (0=empty, 100=extremely competitive).",
+    )
+    execution_difficulty: int = Field(
+        ..., ge=0, le=100,
+        description="Metric 3 — Execution difficulty (0=easy, 100=very hard).",
+    )
+    risk: int = Field(
+        ..., ge=0, le=100,
+        description="Metric 4 — Overall risk score (0=low, 100=extreme).",
+    )
+    viability: int = Field(
+        ..., ge=0, le=100,
+        description="Metric 5 — Startup viability (0=unviable, 100=excellent).",
+    )
     swot: SWOTAnalysis = Field(
         default_factory=SWOTAnalysis,
         description="SWOT analysis for the idea.",
@@ -285,4 +411,12 @@ class AnalyzeResponse(BaseModel):
     unit_economics: Optional[UnitEconomicsAssessment] = Field(
         default=None,
         description="LTV:CAC viability verdict. None if unit economics were not provided.",
+    )
+    psychometric_analysis: Optional[PsychometricAnalysis] = Field(
+        default=None,
+        description="Llama 3.3 70B founder psychometric profile. None if unavailable.",
+    )
+    final_verdict: Optional[FinalVerdict] = Field(
+        default=None,
+        description="Claude holistic pursue/test/do_not_pursue verdict. None if unavailable.",
     )
